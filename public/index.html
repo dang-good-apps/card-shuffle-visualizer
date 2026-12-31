@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Card Shuffler Visualizer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <section id="original" class="hidden">
+      <div class="row">
+        <div class="track" id="cards"></div>
+        <div class="label">Original shuffle</div>
+      </div>
+    </section>
+
+    <section id="controls" class="initial">
+      <button id="shuffle" type="button">SHUFFLE!</button>
+      <button id="super" type="button">super shuffle</button>
+    </section>
+
+    <section id="history"></section>
+    <section id="best" class="hidden"></section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

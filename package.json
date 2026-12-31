@@ -1,0 +1,10 @@
+{
+  "name": "card-shuffler-visualizer",
+  "version": "1.0.0",
+  "description": "Simulates shuffle permutations of a 52-card deck and visualizes how many cards land in their original positions.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT"
+}

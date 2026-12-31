@@ -1,0 +1,197 @@
+:root {
+  --label-w: 220px;
+  --felt: #23804d;
+  --felt-edge: #1a6a3e;
+  --ink: #f4efe4;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Casino mat: green felt with a fine weave, slightly darker at the edges */
+html {
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.035) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, var(--felt) 40%, var(--felt-edge) 100%) fixed,
+    var(--felt);
+}
+
+#app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px 40px;
+}
+
+.hidden { display: none !important; }
+
+/* A row = a 52-column track plus a label to its right */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.track {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(52, minmax(0, 1fr));
+  column-gap: 2px;
+}
+
+.label {
+  width: var(--label-w);
+  flex: none;
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 0.85;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Original shuffle: face-up cards */
+#original { margin-bottom: 8px; }
+
+.card {
+  aspect-ratio: 5 / 7;
+  width: 100%;
+  background: #fff;
+  color: #111;
+  border: 1px solid #777;
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(7px, 0.85vw, 12px);
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  cursor: default;
+}
+
+.card.red { color: #c0182b; }
+.card .rank { font-weight: 700; }
+
+/* A card in its original position */
+.card.glow {
+  background: #ffe48a;
+  border-color: #e0a100;
+  animation: glow 1.6s ease-in-out infinite;
+}
+
+/* Permutation rows: one dot per position (the newest row shows cards instead) */
+.cell {
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.row.dealt .cell { height: auto; }
+
+.dot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  color: transparent;
+  font-size: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #111;
+}
+
+.dot.glow {
+  width: 11px;
+  height: 11px;
+  background: #f0b820 radial-gradient(circle at 35% 35%, #fff 0 18%, #ffd54a 45%, #e0a100 100%);
+  animation: glow 1.6s ease-in-out infinite;
+}
+
+@keyframes glow {
+  0%, 100% {
+    box-shadow: 0 0 4px 1px rgba(255, 200, 60, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 12px 4px rgba(255, 200, 60, 0.95), 0 0 22px 8px rgba(255, 230, 120, 0.45);
+  }
+}
+
+#history {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Best match so far, pinned below the recent permutations */
+#best {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(244, 239, 228, 0.35);
+}
+
+/* Controls: centered on screen at first, then a compact bar */
+#controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 0;
+  position: relative;
+  z-index: 1; /* dealt cards emerge from behind the button */
+}
+
+#controls.initial { flex: 1; }
+
+#shuffle {
+  font-size: clamp(28px, 4vw, 52px);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  padding: 0.4em 1em;
+  border: none;
+  border-radius: 14px;
+  background: #111;
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 6px 0 #3a3a3a;
+  transition: transform 0.05s, box-shadow 0.05s;
+}
+
+#shuffle:hover { background: #222; }
+
+#shuffle:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #3a3a3a;
+}
+
+#super {
+  min-width: 104px;
+  padding: 4px 12px;
+  border: 1px solid rgba(244, 239, 228, 0.5);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#super:hover { background: rgba(0, 0, 0, 0.4); }
+
+#super[aria-pressed="true"] {
+  background: #c0182b;
+  border-color: #c0182b;
+}
