@@ -1,5 +1,11 @@
 :root {
   --label-w: 220px;
+  --card-cols: 52;
+  --card-font: clamp(7px, 0.85vw, 12px);
+  --dot: 9px;
+  --dot-glow: 11px;
+  --pad-x: 24px;
+  --super-radius: 4px; /* same share of the button's height as SHUFFLE!'s corners */
   --felt: #23804d;
   --felt-edge: #1a6a3e;
   --ink: #f4efe4;
@@ -10,6 +16,8 @@
 html, body {
   margin: 0;
   min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   color: var(--ink);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -25,9 +33,14 @@ html {
 
 #app {
   min-height: 100vh;
+  min-height: 100dvh; /* excludes mobile browser toolbars */
   display: flex;
   flex-direction: column;
-  padding: 20px 24px 40px;
+  padding:
+    max(20px, env(safe-area-inset-top))
+    max(var(--pad-x), env(safe-area-inset-right))
+    max(40px, env(safe-area-inset-bottom))
+    max(var(--pad-x), env(safe-area-inset-left));
 }
 
 .hidden { display: none !important; }
@@ -44,7 +57,13 @@ html {
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(52, minmax(0, 1fr));
-  column-gap: 2px;
+  gap: 2px;
+  align-content: start;
+}
+
+/* Cards wrap onto several lines on narrow screens; dots always fit on one */
+#cards, .row.dealt .track {
+  grid-template-columns: repeat(var(--card-cols), minmax(0, 1fr));
 }
 
 .label {
@@ -71,7 +90,7 @@ html {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: clamp(7px, 0.85vw, 12px);
+  font-size: var(--card-font);
   line-height: 1;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   cursor: default;
@@ -106,15 +125,15 @@ html {
   line-height: 1;
   color: transparent;
   font-size: 0;
-  width: 9px;
-  height: 9px;
+  width: var(--dot);
+  height: var(--dot);
   border-radius: 50%;
   background: #111;
 }
 
 .dot.glow {
-  width: 11px;
-  height: 11px;
+  width: var(--dot-glow);
+  height: var(--dot-glow);
   background: #f0b820 radial-gradient(circle at 35% 35%, #fff 0 18%, #ffd54a 45%, #e0a100 100%);
   animation: glow 1.6s ease-in-out infinite;
 }
@@ -155,6 +174,9 @@ html {
 
 #controls.initial { flex: 1; }
 
+/* Rapid taps should shuffle, not zoom */
+#controls button { touch-action: manipulation; }
+
 #shuffle {
   font-size: clamp(28px, 4vw, 52px);
   font-weight: 900;
@@ -177,21 +199,207 @@ html {
 }
 
 #super {
-  min-width: 104px;
-  padding: 4px 12px;
-  border: 1px solid rgba(244, 239, 228, 0.5);
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.25);
-  color: var(--ink);
+  min-width: 96px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--super-radius);
+  background: #5f4714;
+  color: #d9d9d9;
+  box-shadow: 0 3px 0 #33250a;
+  transition: transform 0.05s, box-shadow 0.05s;
   font-family: inherit;
   font-size: 12px;
+  font-style: italic;
   font-weight: 600;
   cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate; /* keeps the foil between the button's background and its text */
 }
 
-#super:hover { background: rgba(0, 0, 0, 0.4); }
+#super:hover { filter: brightness(1.08); }
 
-#super[aria-pressed="true"] {
-  background: #c0182b;
-  border-color: #c0182b;
+#super:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #33250a;
+}
+
+/* Dark gold foil with slowly drifting bands.
+   Only a transform moves, so it stays smooth while super shuffle keeps the CPU busy. */
+#super::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  left: -100%;
+  width: 300%;
+  background: linear-gradient(90deg,
+    #4f3a10, #735619 25%, #57410f 50%, #6b5018 75%, #4f3a10) 0 0 / 33.3333% 100%;
+  animation: foil 6s linear infinite;
+}
+
+/* Moves by exactly one repeat of the bands, so the loop has no seam */
+@keyframes foil {
+  from { transform: skewX(-20deg) translateX(-33.3333%); }
+  to { transform: skewX(-20deg) translateX(0); }
+}
+
+/* While super shuffle runs, a shade over the foil pulses darker and back */
+#super[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #super::before { animation: none; }
+  #super[aria-pressed="true"]::after { animation: none; opacity: 0.4; }
+}
+
+@media (pointer: coarse) {
+  #super {
+    min-width: 108px;
+    min-height: 32px;
+    font-size: 14px;
+  }
+}
+
+/* Tablets and landscape phones: labels move above full-width rows */
+@media (max-width: 1000px) {
+  :root {
+    --card-cols: 26;
+    --super-radius: 7px;
+    --card-font: 1.8vw;
+    --dot: clamp(4px, 1.35vw, 9px);
+    --dot-glow: clamp(5px, 1.6vw, 11px);
+    --pad-x: 12px;
+  }
+
+  .row {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .track { flex: none; }
+  .label { width: auto; }
+  .cell { height: 12px; }
+  #history { gap: 8px; }
+}
+
+/* Portrait phones: two lines of overlapping cards, so that everything fits on one screen */
+@media (max-width: 600px) {
+  :root {
+    --card-font: 3.4vw;
+    --card-w: 8.7vw;
+    --super-radius: 10px;
+    --dot: 1.1vw; /* leaves a visible gap between dots */
+    --dot-glow: 1.5vw;
+  }
+
+  #app {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  #original { margin-bottom: 0; }
+
+  #controls {
+    flex-flow: row wrap; /* wrap lets align-content center the line on the first screen */
+    align-content: center;
+    gap: 12px;
+    padding: 12px 0 16px;
+  }
+
+  #shuffle {
+    font-size: clamp(20px, 6.6vw, 32px);
+    white-space: nowrap;
+  }
+
+  /* Narrow enough to break "super shuffle" in two; fixed, so "stop" doesn't resize it */
+  #super {
+    width: 66px;
+    min-width: 0;
+    min-height: calc(2 * 1.15em + 6px); /* two lines, even when it says "stop..." */
+    padding: 3px 6px;
+    line-height: 1.15;
+  }
+
+  .row { gap: 2px; }
+  .label { line-height: 16px; }
+  .cell { height: 8px; }
+  .row:not(.dealt) .track { column-gap: 1px; }
+  #history { gap: 4px; }
+  #best { margin-top: 6px; padding-top: 6px; }
+
+  /* Each card is wider than its column and lies over the previous one. The padding
+     makes room for the last card, which is the only one fully visible. */
+  #cards, .row.dealt .track {
+    column-gap: 0;
+    padding-right: calc(var(--card-w) - (100% - var(--card-w)) / (var(--card-cols) - 1));
+  }
+
+  .row.dealt .cell { justify-content: flex-start; }
+
+  .card {
+    flex: none;
+    width: var(--card-w);
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 3px 0 0 1px;
+    box-shadow: -1px 0 2px rgba(0, 0, 0, 0.25);
+  }
+
+  /* Squeeze the two digits into the visible strip */
+  .card .ten {
+    font-size: 0.8em;
+    line-height: 1.25;
+    letter-spacing: -0.12em;
+  }
+
+  .card.glow, .dot.glow { animation-name: glow-small; }
+}
+
+/* A tighter halo, so that it doesn't wash over the neighboring dots */
+@keyframes glow-small {
+  0%, 100% { box-shadow: 0 0 3px 1px rgba(255, 200, 60, 0.6); }
+  50% { box-shadow: 0 0 6px 2px rgba(255, 200, 60, 0.95); }
+}
+
+/* Phones held sideways are too short for the app, so ask to turn them back.
+   Tablets are taller than this, and desktops have a fine pointer. */
+#rotate { display: none; }
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  body { overflow: hidden; }
+
+  #rotate {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: rgba(0, 0, 0, 0.8);
+    font-size: 24px;
+    font-weight: 700;
+    text-align: center;
+    touch-action: none;
+  }
+
+  #rotate p { margin: 0; }
 }

@@ -1,7 +1,8 @@
 // Card Shuffler Visualizer
 (() => {
   const N = 52;
-  const SUITS = ['♠', '♥', '♦', '♣'];
+  // \uFE0E asks for plain text symbols; phones may otherwise draw these as emoji
+  const SUITS = ['♠\uFE0E', '♥\uFE0E', '♦\uFE0E', '♣\uFE0E'];
   const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 
   // Card ids 0..51: suit = floor(id / 13), rank = id % 13
@@ -11,6 +12,7 @@
     return s === 1 || s === 2; // hearts, diamonds
   };
 
+  const appEl = document.getElementById('app');
   const cardsEl = document.getElementById('cards');
   const originalEl = document.getElementById('original');
   const controlsEl = document.getElementById('controls');
@@ -25,9 +27,10 @@
   let recent = [];     // the last HISTORY permutations, newest first: { n, matches, deck }
   let best = null;     // the one with the most matches (the earliest, if tied)
   let superFrame = 0;  // pending animation frame while super shuffle runs, else 0
+  let visibleRows = 1; // permutations that fit on the screen, set by fitRows
   let finishDeal = () => {}; // snaps the deal in progress (if any) to its end
 
-  const HISTORY = 12;      // permutations kept on screen
+  const HISTORY = 12;      // most permutations kept and shown
   const SUPER_BUDGET = 13; // ms of each frame that super shuffle spends computing
   const SUPER_REDRAW = 80; // ms between redraws of the rows during super shuffle
   const SUPER_FLICK = 35;  // ms between flicks during super shuffle
@@ -55,7 +58,7 @@
     const rank = RANKS[id % 13];
     const suit = SUITS[Math.floor(id / 13)];
     return `<div class="card${isRed(id) ? ' red' : ''}${glow ? ' glow' : ''}" title="${cardName(id)}">` +
-      `<span class="rank">${rank}</span><span>${suit}</span></div>`;
+      `<span class="rank${rank === '10' ? ' ten' : ''}">${rank}</span><span>${suit}</span></div>`;
   }
 
   // One permutation row: cards for the newest, dots for the rest
@@ -69,6 +72,31 @@
     const text = `#${n.toLocaleString('en-US')}. ${matches} ${matches === 1 ? 'match' : 'matches'}`;
     return `<div class="row${asCards ? ' dealt' : ''}"><div class="track">${cells}</div>` +
       `<div class="label">${prefix}${text}</div></div>`;
+  }
+
+  function renderHistory() {
+    historyEl.innerHTML = recent.slice(0, visibleRows)
+      .map((entry, i) => rowHTML(entry, i === 0)).join('');
+  }
+
+  // Work out how many permutations fit on the screen, leaving room for the best match
+  function fitRows() {
+    // Measure one row of each kind, without ever painting them
+    const sample = { n: 1, matches: 0, deck: original };
+    historyEl.insertAdjacentHTML('beforeend', rowHTML(sample, true) + rowHTML(sample, false));
+    const [dealt, dots] = [...historyEl.children].slice(-2).map((row) => {
+      const { height } = row.getBoundingClientRect();
+      row.remove();
+      return height;
+    });
+
+    const px = (el, prop) => parseFloat(getComputedStyle(el)[prop]) || 0;
+    const top = historyEl.getBoundingClientRect().top + window.scrollY;
+    const bestHeight = dots + px(bestEl, 'marginTop') + px(bestEl, 'paddingTop') +
+      px(bestEl, 'borderTopWidth');
+    const room = window.innerHeight - top - dealt - bestHeight - px(appEl, 'paddingBottom');
+    const dotRows = Math.floor(room / (dots + px(historyEl, 'rowGap')));
+    visibleRows = Math.min(HISTORY, 1 + Math.max(0, dotRows));
   }
 
   function renderBest(entry) {
@@ -212,11 +240,21 @@
     reveal.onfinish = finish;
   }
 
-  // Shrink a dealt row's cards into dots
+  // Center of an element, relative to a container's top left corner
+  function centerWithin(el, container) {
+    const r = el.getBoundingClientRect();
+    const c = container.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top };
+  }
+
+  // Shrink a dealt row's cards into dots. The cards may be wrapped onto several
+  // lines while the dots share one, so each also travels to its new place.
   function morphToDots(row) {
+    const track = row.querySelector('.track');
     const cells = [...row.querySelectorAll('.cell')];
     const cards = cells.map((cell) => cell.firstElementChild);
-    const cellHeight = cells[0].offsetHeight;
+    const trackHeight = track.offsetHeight;
+    const centers = cards.map((card) => centerWithin(card, track));
     const before = cards.map((card) => {
       const cs = getComputedStyle(card);
       return {
@@ -241,13 +279,19 @@
     }
 
     const easing = 'cubic-bezier(0.4, 0, 0.2, 1)';
-    cells.forEach((cell) => {
-      cell.animate([{ height: `${cellHeight}px` }, {}], { duration: MORPH, easing });
+    const moves = cells.map((cell, i) => {
+      const now = centerWithin(cell, track);
+      return `${centers[i].x - now.x}px ${centers[i].y - now.y}px`;
     });
+    track.animate(
+      { height: [`${trackHeight}px`, `${track.offsetHeight}px`] },
+      { duration: MORPH, easing }
+    );
     cards.forEach((card, i) => {
       const timing = { duration: MORPH, delay: i * MORPH_RIPPLE, easing, fill: 'backwards' };
       // Hold back the glowing dot's gradient so the background color can blend
       card.animate({ backgroundImage: ['none', 'none'] }, timing);
+      card.animate({ translate: [moves[i], '0 0'] }, timing);
       card.animate([before[i], {}], timing).onfinish = () => card.replaceChildren();
     });
   }
@@ -264,6 +308,7 @@
     originalEl.classList.remove('hidden');
     controlsEl.classList.remove('initial');
     const after = button.getBoundingClientRect();
+    fitRows();
 
     deal(originalEl, GLIDE);
 
@@ -297,10 +342,11 @@
     if (recent.length > HISTORY) recent.pop();
   }
 
-  // Shrink away rows beyond the history limit, in step with the new row sliding in
+  // Shrink away rows that no longer fit, in step with the new row sliding in
   function dropOldRows() {
+    const gap = getComputedStyle(historyEl).rowGap;
     const rows = [...historyEl.children].filter((row) => !row.classList.contains('leaving'));
-    rows.slice(HISTORY).forEach((row) => {
+    rows.slice(visibleRows).forEach((row) => {
       if (reducedMotion.matches) {
         row.remove();
         return;
@@ -309,7 +355,7 @@
       row.animate(
         {
           height: [`${row.offsetHeight}px`, '0px'],
-          marginBottom: ['0px', '-4px'], // cancels the gap between rows
+          marginBottom: ['0px', `-${gap}`], // cancels the gap between rows
           opacity: [1, 0],
         },
         { duration: MORPH, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
@@ -347,14 +393,14 @@
 
   function drawSuper() {
     for (let i = 0; i < HISTORY; i++) recordPermutation();
-    historyEl.innerHTML = recent.map((entry, i) => rowHTML(entry, i === 0)).join('');
+    renderHistory();
     renderBest(best);
   }
 
   function startSuper() {
     if (original === null) firstShuffle();
     finishDeal();
-    superButton.textContent = 'stop';
+    superButton.textContent = 'stop...';
     superButton.setAttribute('aria-pressed', 'true');
 
     const sound = getAudio();
@@ -389,6 +435,16 @@
     superButton.textContent = 'super shuffle';
     superButton.setAttribute('aria-pressed', 'false');
   }
+
+  // Show more or fewer rows when the window is resized or the device is rotated
+  window.addEventListener('resize', () => {
+    if (original === null) return;
+    const before = visibleRows;
+    fitRows();
+    if (visibleRows === before || recent.length === 0) return;
+    finishDeal();
+    renderHistory();
+  });
 
   superButton.addEventListener('click', () => (superFrame ? stopSuper() : startSuper()));
 
