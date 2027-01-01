@@ -4,7 +4,8 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 3000;
-const PUBLIC = path.join(__dirname, 'public');
+// Only these are served, so the rest of the repo (e.g. .git) stays private
+const FILES = new Set(['index.html', 'style.css', 'app.js']);
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -21,11 +22,11 @@ http
       return res.end('Bad request');
     }
     const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
-    const file = path.normalize(path.join(PUBLIC, rel));
-    if (!file.startsWith(PUBLIC + path.sep)) {
-      res.writeHead(403);
-      return res.end('Forbidden');
+    if (!FILES.has(rel)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      return res.end('Not found');
     }
+    const file = path.join(__dirname, rel);
     fs.readFile(file, (err, data) => {
       if (err) {
         res.writeHead(404, { 'Content-Type': 'text/plain' });
