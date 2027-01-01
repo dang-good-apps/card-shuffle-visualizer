@@ -5,11 +5,12 @@ const path = require('path');
 
 const PORT = process.env.PORT || 3000;
 // Only these are served, so the rest of the repo (e.g. .git) stays private
-const FILES = new Set(['index.html', 'style.css', 'app.js']);
+const FILES = new Set(['index.html', 'style.css', 'app.js', 'favicon.svg']);
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
 };
 
 http

@@ -2,6 +2,8 @@
 
 Shuffle a deck of 52 cards, then keep shuffling and see how many cards land back in their original spots.
 
+[Click to open the simulator ✨](https://dang-good-apps.github.io/card-shuffle-visualizer/)
+
 ## How it works
 
 1. Press **SHUFFLE!** to deal the original shuffle.
